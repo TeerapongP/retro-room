@@ -46,7 +46,7 @@ pnpm test:integration # Auth + Firestore emulator, Users A/B/C
 
 - `client.ts` — Firebase SDK init
 - `auth.tsx` — `onAuthStateChanged` state management
-- `boards.ts`, `cards.ts`, `votes.ts`, `ratings.ts`, `farm.ts`, `profile.ts` — Firestore queries and writes
+- `boards.ts`, `cards.ts`, `votes.ts`, `ratings.ts`, `profile.ts` — Firestore queries and writes
 
 **Mock mode** (`lib/mock/`): `pnpm dev` starts with `NEXT_PUBLIC_MOCK_MODE=true`, which substitutes in-memory implementations for all Firebase calls. Safe: mock mode is blocked in production builds and on non-localhost hosts.
 
@@ -66,14 +66,13 @@ Columns are fixed client-side: `went-well`, `to-improve`, `ideas` (see `lib/fire
 
 ### Session phases (`lib/phases.ts`)
 
-Six-step retrospective flow (Thai labels). The `phase` field on the board document (1–6, absent = 1) drives `PhaseStepper`. Only the board owner (admin) advances phases.
+Five-step retrospective flow (Thai labels). The `phase` field on the board document (1–5, absent = 1) drives `PhaseStepper`. Only the board owner (admin) advances phases.
 
 ### Key components
 
 - `BackgroundMusic.tsx` — mounted once in `app/layout.tsx`; owns app-wide music
 - `PhaseStepper.tsx` — phase navigation bar
 - `BoardColumn.tsx` / `CardStack.tsx` / `StickyNote.tsx` — card display
-- `HostWheel.tsx` / `CrowdedFarm.tsx` — step 5 next-host selection game
 - `TimerDialog.tsx` / `BoardTimer.tsx` — shared countdown timer
 - `RatingPanel.tsx` — step 4 self-rating
 

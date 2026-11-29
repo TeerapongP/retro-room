@@ -1,16 +1,5 @@
 import { ADMIN_EMAIL } from "../firebase/admin";
 import { clampPhase } from "../phases";
-import {
-  FARM_SELECTION_SECONDS,
-  FarmError,
-  excludedHostUids,
-  isFarmFieldId,
-  type FarmChoice,
-  type FarmFieldId,
-  type FarmGame,
-  type FarmGameStatus,
-  type FarmResolution,
-} from "../crowded-farm";
 import { isValidRating, type Rating } from "../ratings";
 import { VOTES_PER_MEMBER, type Voter } from "../votes";
 import {
@@ -57,22 +46,9 @@ type StoredBoard = {
   timerEndsAt?: string | null;
   timerDurationSec?: number | null;
   phase?: number;
-  nextHostUid?: string | null;
-  nextHostSpunAt?: string | null;
-  farmActiveGameId?: string | null;
-  nextHostGameId?: string | null;
-  hostUid?: string | null;
-  pastHostUids?: string[];
   createdAt: string;
 };
 type StoredMember = Omit<BoardMember, "joinedAt"> & { joinedAt: string };
-type StoredFarmGame = {
-  id: string;
-  startedAt: string;
-  status: FarmGameStatus;
-  resolution?: FarmResolution;
-  winnerUid?: string;
-};
 type StoredCard = {
   id: string;
   columnId: ColumnId;
@@ -92,9 +68,6 @@ type MockState = {
   votes?: Record<string, Record<string, string[]>>;
   /** Self ratings per board (F28); absent in states saved before ratings existed. */
   ratings?: Record<string, Record<string, number>>;
-  /** Crowded Farm rounds and choices per board (F30); absent in states saved before the game existed. */
-  farmGames?: Record<string, Record<string, StoredFarmGame>>;
-  farmChoices?: Record<string, Record<string, Record<string, FarmFieldId>>>;
   counter: number;
 };
 
@@ -238,61 +211,11 @@ export function createMockBackend(options: MockBackendOptions = {}) {
       timerEndsAt: stored.timerEndsAt ? new Date(stored.timerEndsAt) : null,
       timerDurationSec: stored.timerDurationSec ?? null,
       phase: clampPhase(stored.phase),
-      nextHostUid: stored.nextHostUid ?? null,
-      nextHostSpunAt: stored.nextHostSpunAt ? new Date(stored.nextHostSpunAt) : null,
-      farmActiveGameId: stored.farmActiveGameId ?? null,
-      nextHostGameId: stored.nextHostGameId ?? null,
-      hostUid: stored.hostUid ?? null,
-      pastHostUids: [...(stored.pastHostUids ?? [])],
     };
   }
 
   function toMember(stored: StoredMember): BoardMember {
     return { uid: stored.uid, role: stored.role, displayName: stored.displayName, joinedAt: new Date(stored.joinedAt) };
-  }
-
-  function toFarmGame(stored: StoredFarmGame): FarmGame {
-    return {
-      id: stored.id,
-      startedAt: new Date(stored.startedAt),
-      status: stored.status,
-      resolution: stored.resolution ?? null,
-      winnerUid: stored.winnerUid ?? null,
-    };
-  }
-
-  function denied(message: string): Error {
-    return Object.assign(new Error(message), { code: "permission-denied" });
-  }
-
-  function farmGamesOf(boardId: string): Record<string, StoredFarmGame> {
-    return ((state.farmGames ??= {})[boardId] ??= {});
-  }
-
-  function farmChoicesOf(boardId: string, gameId: string): Record<string, FarmFieldId> {
-    return (((state.farmChoices ??= {})[boardId] ??= {})[gameId] ??= {});
-  }
-
-  function farmDeadline(game: StoredFarmGame): number {
-    return Date.parse(game.startedAt) + FARM_SELECTION_SECONDS * 1000;
-  }
-
-  function isFarmPlayerOf(boardId: string, uid: string, game: StoredFarmGame): boolean {
-    const member = state.members[boardId]?.[uid];
-    return member !== undefined && Date.parse(member.joinedAt) < Date.parse(game.startedAt);
-  }
-
-  function isHostExcluded(board: StoredBoard, uid: string): boolean {
-    return excludedHostUids({ ownerId: board.ownerId, hostUid: board.hostUid ?? null, pastHostUids: board.pastHostUids ?? [] }).includes(uid);
-  }
-
-  /** The board in step 5 and in progress, as the Rules require for every farm write. */
-  function farmBoardOrThrow(boardId: string): StoredBoard {
-    const board = boardOrThrow(boardId);
-    if (board.status !== "in-progress" || clampPhase(board.phase) !== 5) {
-      throw new FarmError("not-active", "The board is not in step 5");
-    }
-    return board;
   }
 
   function toCard(stored: StoredCard): BoardCard {
@@ -313,10 +236,9 @@ export function createMockBackend(options: MockBackendOptions = {}) {
     return board;
   }
 
-  /** Same rule as firestore.rules: other members' cards show from step 2 on, or when the board is completed (D126, D129). */
-  function othersAreRevealed(boardId: string): boolean {
-    const board = state.boards[boardId];
-    return board?.status === "completed" || clampPhase(board?.phase) >= 2;
+  /** Same rule as firestore.rules: other members' cards are readable in every step; step 1 blurs them in the UI. */
+  function othersAreRevealed(_boardId: string): boolean {
+    return true;
   }
 
   function cardsOf(boardId: string): Record<string, StoredCard> {
@@ -430,141 +352,6 @@ export function createMockBackend(options: MockBackendOptions = {}) {
       changed();
     },
 
-    async spinNextHost(boardId: string, winnerUid: string): Promise<void> {
-      // Same rules as firestore.rules: in-progress board, step 5, winner is a member (D149).
-      const board = boardOrThrow(boardId);
-      if (
-        board.status !== "in-progress" ||
-        clampPhase(board.phase) !== 5 ||
-        board.farmActiveGameId ||
-        !state.members[boardId]?.[winnerUid]
-      ) {
-        throw Object.assign(new Error("The wheel is closed or the winner is not a member"), { code: "permission-denied" });
-      }
-      board.nextHostUid = winnerUid;
-      board.nextHostSpunAt = now().toISOString();
-      changed();
-    },
-
-    newFarmGameId(boardId: string): string {
-      boardOrThrow(boardId);
-      return nextId("game");
-    },
-
-    subscribeToFarmGame(boardId: string, gameId: string, onGame: (game: FarmGame | null) => void, onError: (error: unknown) => void): Unsubscribe {
-      return subscribe(() => {
-        const stored = state.farmGames?.[boardId]?.[gameId];
-        return stored ? toFarmGame(stored) : null;
-      }, onGame, onError);
-    },
-
-    subscribeToMyFarmChoice(boardId: string, gameId: string, uid: string, onChoice: (field: FarmFieldId | null) => void, onError: (error: unknown) => void): Unsubscribe {
-      return subscribe(() => state.farmChoices?.[boardId]?.[gameId]?.[uid] ?? null, onChoice, onError);
-    },
-
-    /** Like the Rules, the listing is refused until the deadline has passed. */
-    subscribeToFarmChoices(boardId: string, gameId: string, onChoices: (choices: FarmChoice[]) => void, onError: (error: unknown) => void): Unsubscribe {
-      return subscribe(() => {
-        const game = state.farmGames?.[boardId]?.[gameId];
-        if (!game || now().getTime() < farmDeadline(game)) throw denied("Choices are private until the deadline");
-        return Object.entries(state.farmChoices?.[boardId]?.[gameId] ?? {}).map(([uid, field]) => ({ uid, field }));
-      }, onChoices, onError);
-    },
-
-    async chooseFarmField(boardId: string, gameId: string, uid: string, field: FarmFieldId): Promise<void> {
-      const board = boardOrThrow(boardId);
-      const game = state.farmGames?.[boardId]?.[gameId];
-      if (
-        board.status !== "in-progress" ||
-        clampPhase(board.phase) !== 5 ||
-        board.farmActiveGameId !== gameId ||
-        !game ||
-        game.status !== "selecting" ||
-        now().getTime() >= farmDeadline(game) ||
-        !isFarmPlayerOf(boardId, uid, game) ||
-        !isFarmFieldId(field)
-      ) {
-        throw denied("Choosing is closed or not allowed");
-      }
-      farmChoicesOf(boardId, gameId)[uid] = field;
-      changed();
-    },
-
-    async startFarmGame(boardId: string, gameId: string): Promise<void> {
-      const board = farmBoardOrThrow(boardId);
-      const previous = board.farmActiveGameId ? farmGamesOf(boardId)[board.farmActiveGameId] : undefined;
-      if (board.farmActiveGameId) {
-        const mayStart =
-          previous?.status === "finished" ||
-          (previous?.status === "cancelled" && board.nextHostGameId === board.farmActiveGameId);
-        if (!mayStart) {
-          throw new FarmError(
-            previous?.status === "cancelled" ? "fallback-pending" : "round-in-progress",
-            "The previous round is not resolved",
-          );
-        }
-      }
-      farmGamesOf(boardId)[gameId] = { id: gameId, startedAt: now().toISOString(), status: "selecting" };
-      board.farmActiveGameId = gameId;
-      changed();
-    },
-
-    async finishFarmGame(boardId: string, gameId: string, winnerUid: string, resolution: FarmResolution): Promise<void> {
-      const board = farmBoardOrThrow(boardId);
-      const game = farmGamesOf(boardId)[gameId];
-      if (board.farmActiveGameId !== gameId || !game) throw new FarmError("not-active", "This round is not the active round");
-      if (board.nextHostGameId === gameId || game.status === "finished") {
-        throw new FarmError("already-resolved", "This round already has a result");
-      }
-      if (game.status !== "selecting") throw new FarmError("not-active", "This round was cancelled");
-      if (!isFarmPlayerOf(boardId, winnerUid, game)) throw new FarmError("not-eligible", "The winner did not play this round");
-      if (isHostExcluded(board, winnerUid)) throw new FarmError("host-excluded", "The current or a previous Host cannot be next Host");
-      if (now().getTime() < farmDeadline(game)) throw denied("The selection time has not ended");
-      game.status = "finished";
-      game.resolution = resolution;
-      game.winnerUid = winnerUid;
-      board.nextHostUid = winnerUid;
-      board.nextHostGameId = gameId;
-      if (resolution !== "direct") board.nextHostSpunAt = now().toISOString();
-      changed();
-    },
-
-    async handOverHost(boardId: string): Promise<void> {
-      const board = farmBoardOrThrow(boardId);
-      const nextHostUid = board.nextHostUid;
-      if (!nextHostUid || (board.farmActiveGameId && board.nextHostGameId !== board.farmActiveGameId)) {
-        throw new FarmError("no-next-host", "There is no stored next Host to hand over to");
-      }
-      if (isHostExcluded(board, nextHostUid)) throw new FarmError("host-excluded", "This person already is or was the Host");
-      board.pastHostUids = [...(board.pastHostUids ?? []), board.hostUid ?? board.ownerId];
-      board.hostUid = nextHostUid;
-      changed();
-    },
-
-    async cancelFarmGame(boardId: string, gameId: string): Promise<void> {
-      const board = farmBoardOrThrow(boardId);
-      const game = farmGamesOf(boardId)[gameId];
-      if (board.farmActiveGameId !== gameId || !game) throw new FarmError("not-active", "This round is not the active round");
-      if (game.status !== "selecting") throw new FarmError("already-resolved", "This round already ended");
-      game.status = "cancelled";
-      changed();
-    },
-
-    async storeCancelledFarmFallback(boardId: string, gameId: string, winnerUid: string): Promise<void> {
-      const board = farmBoardOrThrow(boardId);
-      const game = farmGamesOf(boardId)[gameId];
-      if (board.farmActiveGameId !== gameId || game?.status !== "cancelled") {
-        throw new FarmError("not-active", "This round is not the active cancelled round");
-      }
-      if (board.nextHostGameId === gameId) throw new FarmError("already-resolved", "The fallback result is already stored");
-      if (!isFarmPlayerOf(boardId, winnerUid, game)) throw new FarmError("not-eligible", "The winner did not play this round");
-      if (isHostExcluded(board, winnerUid)) throw new FarmError("host-excluded", "The current or a previous Host cannot be next Host");
-      board.nextHostUid = winnerUid;
-      board.nextHostGameId = gameId;
-      board.nextHostSpunAt = now().toISOString();
-      changed();
-    },
-
     async startTimer(boardId: string, minutes: number): Promise<void> {
       const board = boardOrThrow(boardId);
       board.timerEndsAt = new Date(now().getTime() + minutes * 60_000).toISOString();
@@ -590,12 +377,6 @@ export function createMockBackend(options: MockBackendOptions = {}) {
       board.phase = 1;
       board.timerEndsAt = null;
       board.timerDurationSec = null;
-      board.nextHostUid = null;
-      board.nextHostSpunAt = null;
-      board.farmActiveGameId = null;
-      board.nextHostGameId = null;
-      board.hostUid = null;
-      board.pastHostUids = [];
       changed();
     },
 

@@ -160,7 +160,7 @@ The board switcher is gone. The heading row is the sign, the chip `Member · N �
 
 ## Session stepper and account chip (F23, D116 to D123)
 
-The Board has no navbar. Top right, `components/AccountChip.tsx` is a cream chip with the player name and a gold `ออกจากระบบ` button (shown in every Board state). Below it, `components/PhaseStepper.tsx` shows the six steps in a grid: six columns from 64rem, three from 30rem, two below. A done step has a green check circle, the current step is the wood-brown pill with a cream number circle, later steps show their number on cream. Under the bar a cream panel gives the step title and description; the admin gets `ขั้นถัดไป ›` there and can click any step; others read `ผู้ดำเนินรายการจะพาทีมไปขั้นถัดไป`. Steps 3 to 6 say `เร็ว ๆ นี้: ขั้นตอนนี้ยังไม่เปิดใช้`. `lib/phases.ts` holds the step list. The earlier navbar comparison with `retro-room-board-reference.png` no longer applies to the top of the Board. `DashboardHeader.tsx` was deleted; its CSS (`.dashboard-header`, `-nav`, `-brand`, `-account`) is unused.
+The Board has no navbar. Top right, `components/AccountChip.tsx` is a cream chip with the player name and a gold `ออกจากระบบ` button (shown in every Board state). Below it, `components/PhaseStepper.tsx` shows the five steps in a grid (D167): five columns from 64rem, three from 30rem, two below. A done step has a green check circle, the current step is the wood-brown pill with a cream number circle, later steps show their number on cream. Under the bar a cream panel gives the step title and description; the admin gets `ขั้นถัดไป ›` there and can click any step; others read `ผู้ดำเนินรายการจะพาทีมไปขั้นถัดไป`. Steps 3 to 6 say `เร็ว ๆ นี้: ขั้นตอนนี้ยังไม่เปิดใช้`. `lib/phases.ts` holds the step list. The earlier navbar comparison with `retro-room-board-reference.png` no longer applies to the top of the Board. `DashboardHeader.tsx` was deleted; its CSS (`.dashboard-header`, `-nav`, `-brand`, `-account`) is unused.
 
 ## One board bar (owner request, redesign of the heading row)
 
@@ -174,9 +174,9 @@ The heading row had four boxes of different styles (wood sign, meta chip, timer 
 
 The board bar (title, meta line, timer, share, end) and the step panel are now one cream panel under the step bar (`.phase-panel`, built by `PhaseStepper` with the `boardInfo` and `actions` slots): at the left the sprout icon, board title and `Member · N คน · IN PROGRESS`, a divider, the current step title and description in the middle, and at the right the timer, `คัดลอกลิงก์แชร์`, `จบเซสชัน` (owner) and, for the admin, `ขั้นถัดไป ›`. The text for non-admins ("ผู้ดำเนินรายการจะพาทีมไปขั้นถัดไป") sits under the step description. On phones the three parts stack. The `.board-bar*` rules from the previous redesign were removed.
 
-## Private writing step (F24, D126 to D130)
+## Blurred writing step (F24, D169)
 
-The step 1 description reads "ทุกคนเขียนการ์ดของตัวเอง คนอื่นจะยังไม่เห็นการ์ดของคุณจนกว่าจะถึงขั้นทบทวน". The Board screen subscribes to cards by step (`seesOthers` is true from step 2 or on a completed board). The admin view is unchanged. Column counts in step 1 count only the cards the member can read.
+The step 1 description reads "ทุกคนเขียนการ์ดของตัวเอง การ์ดของคนอื่นจะถูกเบลอจนกว่าจะถึงขั้นทบทวน". The Board screen always subscribes to every readable card (`seesOthers` is true). In step 1 `BoardColumn` gets `concealCards`; for a card the member did not write, `StickyNote` renders a placeholder text with `.board-card-text-blur` (`filter: blur(6px)`, no selection, no pointer events, `aria-hidden`), so the real text is not in the DOM. The member's own cards are clear. From step 2 on nothing is blurred, so the review and voting steps show every card in the clear. Column counts include every readable card.
 
 ## Writing only in step 1 (F25, D131 to D134)
 
@@ -194,6 +194,4 @@ No edit and delete after step 1 (owner request, D143): `แก้ไข` and `�
 
 Self rating step (F28, D145): in step 4 the three columns are replaced by `RatingPanel` (`.rating-panel`, a `pixel-panel`): a row of 9 score buttons (1 to 5 in steps of 0.5; the chosen one is gold, each shows how many members picked it), the average line, and a list of every member with their score. At 640 px and narrower the buttons wrap to 5 per row.
 
-Next-host wheel (F29, D149): in step 5 `HostWheel` (`.host-wheel-panel`, a `pixel-panel`) shows a conic-gradient wheel with one coloured segment and name per member, a pointer at the top, the result line and, for the admin only, a `หมุนวงล้อ` / `หมุนอีกครั้ง` button; other members see `รอผู้ดำเนินรายการหมุนวงล้อ`. The spin is a 5 second CSS rotation (5 turns) that ends with the winner's segment under the pointer. Names on the left half read upside down because labels run along the radius.
-
-Crowded Farm (F30, D153 to D166): `CrowdedFarm` shows wooden signs (`.farm-sign`), three crop fields with the base yield, a 15 second countdown, then the result: each field's population, score per person and who stands on it (excluded players struck through), the best eligible group marked, a roster (`.farm-roster`, ✓ eligible / ✕ Host or past Host with a short reason), and then either the direct winner (`.farm-winner`, crown, no wheel) or `HostWheel` with only eligible candidates. The admin gets a hand-over button after a stored result. Below 40rem a field card is one column with the people list next to the crop.
+The next-host wheel and Crowded Farm screens (F29, F30) were removed with step 5 (D167, D168): `HostWheel`, `CrowdedFarm` and their `.host-wheel-*` and `.farm-*` styles no longer exist.

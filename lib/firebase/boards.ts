@@ -95,20 +95,6 @@ export async function setPhase(
   await updateDoc(doc(db, "boards", boardId), { phase, updatedAt: serverTimestamp() });
 }
 
-/** Admin only (F29, D149): stores the wheel result. Rules allow it only in step 5 and only for a member of the board. */
-export async function spinNextHost(
-  boardId: string,
-  winnerUid: string,
-  db: Firestore = getFirebaseFirestore(),
-): Promise<void> {
-  if (isMockMode()) return getMockBackend().spinNextHost(boardId, winnerUid);
-  await updateDoc(doc(db, "boards", boardId), {
-    nextHostUid: winnerUid,
-    nextHostSpunAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-}
-
 /** Admin only: stops the countdown. */
 export async function stopTimer(boardId: string, db: Firestore = getFirebaseFirestore()): Promise<void> {
   if (isMockMode()) return getMockBackend().stopTimer(boardId);
@@ -144,12 +130,6 @@ export async function resetBoard(
     phase: deleteField(),
     timerEndsAt: deleteField(),
     timerDurationSec: deleteField(),
-    nextHostUid: deleteField(),
-    nextHostSpunAt: deleteField(),
-    farmActiveGameId: deleteField(),
-    nextHostGameId: deleteField(),
-    hostUid: deleteField(),
-    pastHostUids: deleteField(),
   });
 }
 
@@ -200,14 +180,6 @@ export function subscribeToBoard(
               timerEndsAt: toDate(data.timerEndsAt),
               timerDurationSec: typeof data.timerDurationSec === "number" ? data.timerDurationSec : null,
               phase: clampPhase(data.phase),
-              nextHostUid: typeof data.nextHostUid === "string" ? data.nextHostUid : null,
-              nextHostSpunAt: toDate(data.nextHostSpunAt),
-              farmActiveGameId: typeof data.farmActiveGameId === "string" ? data.farmActiveGameId : null,
-              nextHostGameId: typeof data.nextHostGameId === "string" ? data.nextHostGameId : null,
-              hostUid: typeof data.hostUid === "string" ? data.hostUid : null,
-              pastHostUids: Array.isArray(data.pastHostUids)
-                ? data.pastHostUids.filter((entry: unknown): entry is string => typeof entry === "string")
-                : [],
             }
           : null,
       );

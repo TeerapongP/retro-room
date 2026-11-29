@@ -1,4 +1,4 @@
-/** The six steps of a session (F23, D116). Only the first two have real content; the others are placeholders (D118). */
+/** The five steps of a session (F23, D116). The step "next host" was removed; summary is a placeholder (D118). */
 export type Phase = {
   id: number;
   label: string;
@@ -14,7 +14,7 @@ export const PHASES: readonly Phase[] = [
     id: 1,
     label: "เขียน",
     title: "ขั้นที่ 1: เขียน",
-    description: "ทุกคนเขียนการ์ดของตัวเอง คนอื่นจะยังไม่เห็นการ์ดของคุณจนกว่าจะถึงขั้นทบทวน",
+    description: "ทุกคนเขียนการ์ดของตัวเอง การ์ดของคนอื่นจะถูกเบลอจนกว่าจะถึงขั้นทบทวน",
     isBuilt: true,
   },
   {
@@ -38,20 +38,13 @@ export const PHASES: readonly Phase[] = [
     description: "ให้คะแนนตัวเอง 1 ถึง 5 (ครั้งละ 0.5) สำหรับ sprint นี้ ทุกคนเห็นคะแนนของทุกคนและค่าเฉลี่ย",
     isBuilt: true,
   },
-  {
-    id: 5,
-    label: "โฮสต์คนถัดไป",
-    title: "ขั้นที่ 5: โฮสต์คนถัดไป",
-    description: "เล่นเกมเลือกแปลง 15 วินาที แปลงที่มีคนน้อยได้แต้มต่อคนมาก ผู้ชนะเป็นโฮสต์คนถัดไป ถ้าเสมอหรือยกเลิกจะหมุนวงล้อ",
-    isBuilt: true,
-  },
-  { id: 6, label: "สรุป", title: "ขั้นที่ 6: สรุป", description: COMING_SOON, isBuilt: false },
+  { id: 5, label: "สรุป", title: "ขั้นที่ 5: สรุป", description: COMING_SOON, isBuilt: false },
 ];
 
 export const FIRST_PHASE = 1;
 export const LAST_PHASE = PHASES.length;
 
-/** A stored `phase` that is missing or not a whole number means step 1; others are pulled into 1 to 6 (D117). */
+/** A stored `phase` that is missing or not a whole number means step 1; others are pulled into 1 to 5 (D117). */
 export function clampPhase(value: unknown): number {
   if (typeof value !== "number" || !Number.isInteger(value)) return FIRST_PHASE;
   return Math.min(LAST_PHASE, Math.max(FIRST_PHASE, value));

@@ -12,7 +12,6 @@ import { DialogueBox } from "@/components/DialogueBox";
 import { AuthLoadingNotice, LoadingNotice } from "@/components/LoadingNotice";
 import { ModalDialog } from "@/components/ModalDialog";
 import { MoveCardDialog } from "@/components/MoveCardDialog";
-import { CrowdedFarm } from "@/components/CrowdedFarm";
 import { RatingPanel } from "@/components/RatingPanel";
 import { PhaseStepper } from "@/components/PhaseStepper";
 import { StackCardDialog } from "@/components/StackCardDialog";
@@ -224,14 +223,14 @@ function LiveBoard({ board, role, uid, user }: LiveBoardProps) {
     if (isWaiting) return;
     return subscribeToCards(
       board.id,
-      { uid, isAdmin, seesOthers: board.phase >= 2 || board.status === "completed" },
+      { uid, isAdmin, seesOthers: true },
       (nextCards) => {
         setLiveError(null);
         setCards(nextCards);
       },
       (error) => setLiveError(describeFirebaseError(error)),
     );
-  }, [board.id, board.phase, board.status, isWaiting, uid, isAdmin]);
+  }, [board.id, isWaiting, uid, isAdmin]);
 
   const showVotes = board.phase >= 3 || isCompleted;
   useEffect(() => {
@@ -508,9 +507,7 @@ function LiveBoard({ board, role, uid, user }: LiveBoardProps) {
         </ModalDialog>
       ) : null}
 
-      {board.phase === 5 && !isCompleted ? (
-        <CrowdedFarm board={board} members={members} uid={uid} isAdmin={isAdmin} runAction={runAction} />
-      ) : isRatingStep ? (
+      {isRatingStep ? (
         <RatingPanel ratings={ratings} members={members} uid={uid} onRate={(score) => void handleRate(score)} />
       ) : cards === null && !liveError ? (
         <LoadingNotice />
@@ -528,6 +525,7 @@ function LiveBoard({ board, role, uid, user }: LiveBoardProps) {
               isAdmin={isAdmin}
               readOnly={isCompleted}
               canAdd={!isCompleted && board.phase === 1}
+              concealCards={!isCompleted && board.phase === 1}
               onToggleHidden={handleToggleHidden}
               voteInfoFor={(card) => ({
                 count: voteCounts.get(card.id) ?? 0,

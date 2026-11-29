@@ -105,7 +105,7 @@ describe("mock boards", () => {
 });
 
 describe("mock private writing step", () => {
-  it("should show members only their own cards in step 1, everyone's from step 2, and everything once completed", async () => {
+  it("should let members read everyone's cards in every step, leaving the blur to the UI", async () => {
     const backend = setup();
     const admin = await backend.signIn();
     const boardId = await backend.createBoard(admin.uid, "Private", "Aomsin");
@@ -118,14 +118,11 @@ describe("mock private writing step", () => {
     const stopGuest = backend.subscribeToCards(boardId, { uid: "guest", isAdmin: false }, (next) => (guestView.cards = next), fail);
     const stopAdmin = backend.subscribeToCards(boardId, { uid: admin.uid, isAdmin: true }, (next) => (adminView.cards = next), fail);
     await flush();
-    expect(guestView.cards.map((card) => card.text)).toEqual(["Guest card"]);
+    expect(guestView.cards).toHaveLength(2);
     expect(adminView.cards).toHaveLength(2);
 
     await backend.setPhase(boardId, 2);
     expect(guestView.cards).toHaveLength(2);
-
-    await backend.setPhase(boardId, 1);
-    expect(guestView.cards.map((card) => card.text)).toEqual(["Guest card"]);
 
     await backend.completeSession(boardId);
     stopGuest();
@@ -168,178 +165,6 @@ describe("mock self rating", () => {
     await expect(backend.saveMyRating(boardId, "stranger", 3)).rejects.toMatchObject({ code: "permission-denied" });
     await backend.setPhase(boardId, 3);
     await expect(backend.saveMyRating(boardId, admin.uid, 3)).rejects.toMatchObject({ code: "permission-denied" });
-  });
-});
-
-describe("mock next host wheel", () => {
-  async function wheelBoard() {
-    const backend = setup();
-    const admin = await backend.signIn();
-    const boardId = await backend.createBoard(admin.uid, "Wheel", "Aomsin");
-    await backend.joinBoard(boardId, "guest", "Guest");
-    await backend.startSession(boardId);
-    await backend.setPhase(boardId, 5);
-    return { backend, admin, boardId };
-  }
-
-  it("should store the winner and the spin time for every listener", async () => {
-    const { backend, boardId } = await wheelBoard();
-    let board: { nextHostUid: string | null; nextHostSpunAt: Date | null } | null = null;
-    const stop = backend.subscribeToBoard(boardId, (next) => (board = next), fail);
-    await flush();
-    expect(board).toMatchObject({ nextHostUid: null, nextHostSpunAt: null });
-
-    await backend.spinNextHost(boardId, "guest");
-    stop();
-    expect(board).toMatchObject({ nextHostUid: "guest" });
-    expect(board!.nextHostSpunAt).toBeInstanceOf(Date);
-  });
-
-  it("should refuse a non-member winner and spins outside step 5", async () => {
-    const { backend, boardId } = await wheelBoard();
-    await expect(backend.spinNextHost(boardId, "stranger")).rejects.toMatchObject({ code: "permission-denied" });
-    await backend.setPhase(boardId, 4);
-    await expect(backend.spinNextHost(boardId, "guest")).rejects.toMatchObject({ code: "permission-denied" });
-  });
-});
-
-describe("mock Crowded Farm", () => {
-  async function farmBoard() {
-    let clock = Date.parse("2026-11-06T10:00:00Z");
-    const backend = createMockBackend({ now: () => new Date(clock) });
-    const admin = await backend.signIn();
-    const boardId = await backend.createBoard(admin.uid, "Farm", "Aomsin");
-    await backend.joinBoard(boardId, "bob", "Bob");
-    await backend.startSession(boardId);
-    await backend.setPhase(boardId, 5);
-    clock += 1000;
-    return { backend, admin, boardId, advance: (seconds: number) => (clock += seconds * 1000) };
-  }
-
-  it("should start a round, keep choices private until 15 seconds pass and then reveal them", async () => {
-    const { backend, admin, boardId, advance } = await farmBoard();
-    const gameId = backend.newFarmGameId(boardId);
-    await backend.startFarmGame(boardId, gameId);
-    await backend.chooseFarmField(boardId, gameId, "bob", "corn");
-    await backend.chooseFarmField(boardId, gameId, admin.uid, "carrot");
-
-    let myChoice: string | null = null;
-    const stopMine = backend.subscribeToMyFarmChoice(boardId, gameId, "bob", (field) => (myChoice = field), fail);
-    let choices: Array<{ uid: string; field: string }> = [];
-    let errorCode: string | undefined;
-    const stopAll = backend.subscribeToFarmChoices(boardId, gameId, (next) => (choices = next), (error) => (errorCode = (error as { code?: string }).code));
-    await flush();
-    expect(myChoice).toBe("corn");
-    expect(errorCode).toBe("permission-denied");
-
-    advance(15);
-    await backend.chooseFarmField(boardId, gameId, "bob", "carrot").then(
-      () => expect.unreachable("a choice after the deadline must be refused"),
-      (error) => expect(error).toMatchObject({ code: "permission-denied" }),
-    );
-    const stopLate = backend.subscribeToFarmChoices(boardId, gameId, (next) => (choices = next), fail);
-    await flush();
-    stopMine();
-    stopAll();
-    stopLate();
-    expect(choices.map((choice) => choice.uid).sort()).toEqual([admin.uid, "bob"].sort());
-  });
-
-  it("should leave out a member who joined after the round started", async () => {
-    const { backend, boardId, advance } = await farmBoard();
-    const gameId = backend.newFarmGameId(boardId);
-    await backend.startFarmGame(boardId, gameId);
-    advance(2);
-    await backend.joinBoard(boardId, "late", "Late");
-    await expect(backend.chooseFarmField(boardId, gameId, "late", "corn")).rejects.toMatchObject({ code: "permission-denied" });
-  });
-
-  it("should finish a direct winner without a wheel spin and refuse a second finish", async () => {
-    const { backend, boardId, advance } = await farmBoard();
-    const gameId = backend.newFarmGameId(boardId);
-    await backend.startFarmGame(boardId, gameId);
-    await expect(backend.finishFarmGame(boardId, gameId, "bob", "direct")).rejects.toMatchObject({ code: "permission-denied" });
-    advance(16);
-    await backend.finishFarmGame(boardId, gameId, "bob", "direct");
-    await expect(backend.finishFarmGame(boardId, gameId, "bob", "direct")).rejects.toMatchObject({ code: "already-resolved" });
-    let board: { nextHostUid: string | null; nextHostGameId: string | null; nextHostSpunAt: Date | null } | null = null;
-    const stop = backend.subscribeToBoard(boardId, (next) => (board = next), fail);
-    await flush();
-    stop();
-    expect(board).toMatchObject({ nextHostUid: "bob", nextHostGameId: gameId, nextHostSpunAt: null });
-  });
-
-  it("should set the spin time for a wheel result", async () => {
-    const { backend, boardId, advance } = await farmBoard();
-    const gameId = backend.newFarmGameId(boardId);
-    await backend.startFarmGame(boardId, gameId);
-    advance(16);
-    await backend.finishFarmGame(boardId, gameId, "bob", "tie-wheel");
-    let spunAt: Date | null = null;
-    const stop = backend.subscribeToBoard(boardId, (next) => (spunAt = next?.nextHostSpunAt ?? null), fail);
-    await flush();
-    stop();
-    expect(spunAt).toBeInstanceOf(Date);
-  });
-
-  it("should block a new round while one is selecting and while a cancelled round has no fallback result", async () => {
-    const { backend, boardId } = await farmBoard();
-    const first = backend.newFarmGameId(boardId);
-    await backend.startFarmGame(boardId, first);
-    await expect(backend.startFarmGame(boardId, backend.newFarmGameId(boardId))).rejects.toMatchObject({ code: "round-in-progress" });
-
-    await backend.cancelFarmGame(boardId, first);
-    await expect(backend.cancelFarmGame(boardId, first)).rejects.toMatchObject({ code: "already-resolved" });
-    await expect(backend.startFarmGame(boardId, backend.newFarmGameId(boardId))).rejects.toMatchObject({ code: "fallback-pending" });
-
-    await backend.storeCancelledFarmFallback(boardId, first, "bob");
-    await expect(backend.storeCancelledFarmFallback(boardId, first, "bob")).rejects.toMatchObject({ code: "already-resolved" });
-    await backend.startFarmGame(boardId, backend.newFarmGameId(boardId));
-  });
-
-  it("should refuse the owner as next Host until a hand-over, then the new Host and the previous Hosts", async () => {
-    const { backend, admin, boardId, advance } = await farmBoard();
-    await backend.joinBoard(boardId, "cy", "Cy");
-    const first = backend.newFarmGameId(boardId);
-    await backend.startFarmGame(boardId, first);
-    advance(16);
-    await expect(backend.finishFarmGame(boardId, first, admin.uid, "direct")).rejects.toMatchObject({ code: "host-excluded" });
-    await backend.finishFarmGame(boardId, first, "bob", "direct");
-
-    // Selected is not a previous Host: nothing is stored until the hand-over.
-    let board: { hostUid: string | null; pastHostUids: string[] } | null = null;
-    const stop = backend.subscribeToBoard(boardId, (next) => (board = next), fail);
-    await flush();
-    expect(board).toMatchObject({ hostUid: null, pastHostUids: [] });
-
-    await backend.handOverHost(boardId);
-    await flush();
-    expect(board).toMatchObject({ hostUid: "bob", pastHostUids: [admin.uid] });
-    await expect(backend.handOverHost(boardId)).rejects.toMatchObject({ code: "host-excluded" });
-
-    const second = backend.newFarmGameId(boardId);
-    await backend.startFarmGame(boardId, second);
-    advance(16);
-    for (const excluded of [admin.uid, "bob"]) {
-      await expect(backend.finishFarmGame(boardId, second, excluded, "tie-wheel")).rejects.toMatchObject({ code: "host-excluded" });
-    }
-    await backend.finishFarmGame(boardId, second, "cy", "tie-wheel");
-    stop();
-  });
-
-  it("should hand over only a stored result of the active round", async () => {
-    const { backend, boardId } = await farmBoard();
-    await expect(backend.handOverHost(boardId)).rejects.toMatchObject({ code: "no-next-host" });
-    await backend.startFarmGame(boardId, backend.newFarmGameId(boardId));
-    await expect(backend.handOverHost(boardId)).rejects.toMatchObject({ code: "no-next-host" });
-  });
-
-  it("should refuse the old wheel spin once a farm round exists and farm actions outside step 5", async () => {
-    const { backend, boardId } = await farmBoard();
-    await backend.startFarmGame(boardId, backend.newFarmGameId(boardId));
-    await expect(backend.spinNextHost(boardId, "bob")).rejects.toMatchObject({ code: "permission-denied" });
-    await backend.setPhase(boardId, 4);
-    await expect(backend.startFarmGame(boardId, backend.newFarmGameId(boardId))).rejects.toMatchObject({ code: "not-active" });
   });
 });
 
@@ -424,15 +249,15 @@ describe("mock session step", () => {
     await flush();
 
     await backend.setPhase(boardId, 2);
-    await backend.setPhase(boardId, 6);
+    await backend.setPhase(boardId, 5);
     stop();
 
-    expect(phases).toEqual([1, 2, 6]);
+    expect(phases).toEqual([1, 2, 5]);
     const reloaded: number[] = [];
     const stopReloaded = setup({ storage }).subscribeToBoard(boardId, (board) => board && reloaded.push(board.phase), fail);
     await flush();
     stopReloaded();
-    expect(reloaded).toEqual([6]);
+    expect(reloaded).toEqual([5]);
   });
 });
 

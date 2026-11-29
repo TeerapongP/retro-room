@@ -380,7 +380,7 @@ describe("voting (D135 to D142)", () => {
   });
 
   it("should reject votes in every step except 3", async () => {
-    for (const phase of [1, 2, 4, 5, 6]) {
+    for (const phase of [1, 2, 4, 5]) {
       await assertSucceeds(setPhase(VOTING, phase));
       await assertFails(vote(bob(), "bob", ["c1"]));
     }
@@ -456,7 +456,7 @@ describe("self rating (D145 to D148)", () => {
   });
 
   it("should reject ratings in every step except 4", async () => {
-    for (const phase of [1, 2, 3, 5, 6]) {
+    for (const phase of [1, 2, 3, 5]) {
       await assertSucceeds(setPhase(VOTING, phase));
       await assertFails(rate(bob(), "bob", 3));
     }
@@ -489,67 +489,6 @@ describe("self rating (D145 to D148)", () => {
   });
 });
 
-describe("next host wheel (D149 to D152)", () => {
-  const spin = (client: ReturnType<typeof admin>, winner: unknown, extra: Record<string, unknown> = {}, boardId = VOTING) =>
-    updateDoc(doc(client, `boards/${boardId}`), {
-      nextHostUid: winner,
-      nextHostSpunAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-      ...extra,
-    });
-  const setPhase = (boardId: string, phase: number) =>
-    updateDoc(doc(admin(), `boards/${boardId}`), { phase, updatedAt: serverTimestamp() });
-
-  beforeEach(async () => {
-    await assertSucceeds(setPhase(VOTING, 5));
-  });
-
-  it("should let the admin store a board member as the next host in step 5, again and again", async () => {
-    await assertSucceeds(spin(admin(), "bob"));
-    await assertSucceeds(spin(admin(), "alice"));
-  });
-
-  it("should reject a winner who is not a member and malformed winners", async () => {
-    await assertFails(spin(admin(), "stranger"));
-    for (const winner of [null, 5, "", ["bob"], "x".repeat(129)]) {
-      await assertFails(spin(admin(), winner));
-    }
-  });
-
-  it("should reject a wrong spin time, extra fields and a missing field", async () => {
-    await assertFails(spin(admin(), "bob", { nextHostSpunAt: seeded }));
-    await assertFails(spin(admin(), "bob", { title: "renamed" }));
-    await assertFails(updateDoc(doc(admin(), `boards/${VOTING}`), { nextHostUid: "bob", updatedAt: serverTimestamp() }));
-  });
-
-  it("should reject the spin by a member, the owner, a stranger and look-alikes", async () => {
-    await assertFails(spin(bob(), "bob"));
-    await assertFails(spin(alice(), "alice"));
-    await assertFails(spin(stranger(), "bob"));
-    for (const makeClient of Object.values(impostors)) {
-      await assertFails(spin(makeClient(), "bob"));
-    }
-  });
-
-  it("should reject the spin in every step except 5", async () => {
-    for (const phase of [1, 2, 3, 4, 6]) {
-      await assertSucceeds(setPhase(VOTING, phase));
-      await assertFails(spin(admin(), "bob"));
-    }
-  });
-
-  it("should reject the spin on a waiting board and a completed board", async () => {
-    await assertFails(spin(admin(), "bob", {}, WAITING));
-    await assertFails(spin(admin(), "bob", {}, COMPLETED));
-  });
-
-  it("should let members read the result", async () => {
-    await assertSucceeds(spin(admin(), "bob"));
-    const snapshot = await assertSucceeds(getDoc(doc(bob(), `boards/${VOTING}`)));
-    if (snapshot.data()?.nextHostUid !== "bob") throw new Error("result not readable");
-  });
-});
-
 describe("writing only in step 1 (D131 to D134)", () => {
   const newCard = (authorId: string, overrides: Record<string, unknown> = {}) => ({
     columnId: "ideas",
@@ -568,8 +507,8 @@ describe("writing only in step 1 (D131 to D134)", () => {
     await assertSucceeds(setDoc(doc(alice(), `boards/${WRITING}/cards/fresh2`), newCard("alice")));
   });
 
-  it("should reject adding a card in steps 2 to 6", async () => {
-    for (const phase of [2, 3, 4, 5, 6]) {
+  it("should reject adding a card in steps 2 to 5", async () => {
+    for (const phase of [2, 3, 4, 5]) {
       await assertSucceeds(setPhase(WRITING, phase));
       await assertFails(setDoc(doc(bob(), `boards/${WRITING}/cards/late${phase}`), newCard("bob")));
       await assertFails(setDoc(doc(alice(), `boards/${WRITING}/cards/late${phase}`), newCard("alice")));
@@ -634,21 +573,22 @@ describe("private writing step (D126 to D130)", () => {
   const phaseUpdate = (boardId: string, phase: number) =>
     updateDoc(doc(admin(), `boards/${boardId}`), { phase, updatedAt: serverTimestamp() });
 
-  it("should let a member read their own card but not another member's card in step 1", async () => {
+  it("should let a member read another member's visible card in step 1 because the UI does the blurring", async () => {
     await assertSucceeds(getDoc(doc(bob(), `boards/${WRITING}/cards/bobWrote`)));
-    await assertFails(getDoc(doc(bob(), `boards/${WRITING}/cards/aliceWrote`)));
+    await assertSucceeds(getDoc(doc(bob(), `boards/${WRITING}/cards/aliceWrote`)));
     await assertSucceeds(getDoc(doc(alice(), `boards/${WRITING}/cards/aliceWrote`)));
-    await assertFails(getDoc(doc(alice(), `boards/${WRITING}/cards/bobWrote`)));
+    await assertSucceeds(getDoc(doc(alice(), `boards/${WRITING}/cards/bobWrote`)));
   });
 
-  it("should allow only the own-cards query in step 1", async () => {
+  it("should allow the own-cards query and the visible-cards query in step 1", async () => {
     const own = await assertSucceeds(
       getDocs(query(collection(bob(), `boards/${WRITING}/cards`), where("authorId", "==", "bob"))),
     );
     if (own.size !== 2) throw new Error(`expected 2 own cards, got ${own.size}`);
-    await assertFails(
+    const visible = await assertSucceeds(
       getDocs(query(collection(bob(), `boards/${WRITING}/cards`), where("hidden", "==", false))),
     );
+    if (visible.size !== 2) throw new Error(`expected 2 visible cards, got ${visible.size}`);
     await assertFails(getDocs(collection(bob(), `boards/${WRITING}/cards`)));
   });
 
@@ -662,17 +602,6 @@ describe("private writing step (D126 to D130)", () => {
     for (const makeClient of Object.values(impostors)) {
       await assertFails(getDoc(doc(makeClient(), `boards/${WRITING}/cards/bobWrote`)));
     }
-  });
-
-  it("should show other members' cards once the admin moves to step 2, and hide them again on step 1", async () => {
-    await assertSucceeds(phaseUpdate(WRITING, 2));
-    await assertSucceeds(getDoc(doc(bob(), `boards/${WRITING}/cards/aliceWrote`)));
-    const visible = await assertSucceeds(
-      getDocs(query(collection(bob(), `boards/${WRITING}/cards`), where("hidden", "==", false))),
-    );
-    if (visible.size !== 2) throw new Error(`expected 2 visible cards, got ${visible.size}`);
-    await assertSucceeds(phaseUpdate(WRITING, 1));
-    await assertFails(getDoc(doc(bob(), `boards/${WRITING}/cards/aliceWrote`)));
   });
 
   it("should still hide an admin-hidden card from others in step 2 and later", async () => {
@@ -697,12 +626,12 @@ describe("session step (D116 to D123)", () => {
   const phaseUpdate = (client: ReturnType<typeof admin>, boardId: string, data: Record<string, unknown>) =>
     updateDoc(doc(client, `boards/${boardId}`), { ...data, updatedAt: serverTimestamp() });
 
-  it("should let a verified admin set any step from 1 to 6 without being a member", async () => {
-    for (const phase of [2, 6, 1, 4]) await assertSucceeds(phaseUpdate(admin(), SRC, { phase }));
+  it("should let a verified admin set any step from 1 to 5 without being a member", async () => {
+    for (const phase of [2, 5, 1, 4]) await assertSucceeds(phaseUpdate(admin(), SRC, { phase }));
   });
 
-  it("should reject a step outside 1 to 6 or that is not a whole number", async () => {
-    for (const phase of [0, 7, -1, 2.5, "3", null, true]) {
+  it("should reject a step outside 1 to 5 or that is not a whole number", async () => {
+    for (const phase of [0, 6, 7, -1, 2.5, "3", null, true]) {
       await assertFails(phaseUpdate(admin(), SRC, { phase }));
     }
   });

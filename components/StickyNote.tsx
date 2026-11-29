@@ -6,9 +6,13 @@ import { IconEyeOff, IconThumb } from "@/components/CardMenuIcons";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { CARD_TEXT_MAX_LENGTH, type BoardCard, type ColumnId } from "@/lib/firebase/types";
 
+const CONCEALED_TEXT = "ซ่อนไว้จนกว่าจะถึงขั้นทบทวน การ์ดของเพื่อนยังอ่านไม่ได้";
+
 type StickyNoteProps = {
   card: BoardCard;
   authorName: string;
+  /** Step 1, someone else's card: blurred placeholder instead of the real text. */
+  isConcealed: boolean;
   canEdit: boolean;
   canDelete: boolean;
   showAdminMenu: boolean;
@@ -42,6 +46,7 @@ export type CardVoteInfo = {
 export function StickyNote({
   card,
   authorName,
+  isConcealed,
   canEdit,
   canDelete,
   showAdminMenu,
@@ -144,7 +149,12 @@ export function StickyNote({
               ซ่อนจากสมาชิกคนอื่น
             </p>
           ) : null}
-          <p className={`board-card-text ${showAdminMenu ? "board-card-text-menu" : ""}`}>{card.text}</p>
+          <p
+            className={`board-card-text ${showAdminMenu ? "board-card-text-menu" : ""} ${isConcealed ? "board-card-text-blur" : ""}`}
+            aria-hidden={isConcealed || undefined}
+          >
+            {isConcealed ? CONCEALED_TEXT : card.text}
+          </p>
           <p className="board-card-meta">
             <span className="board-card-author">{authorName}</span>
             {card.createdAt ? <span aria-hidden="true">·</span> : null}

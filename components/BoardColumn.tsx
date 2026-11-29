@@ -24,6 +24,8 @@ type BoardColumnProps = {
   readOnly: boolean;
   /** Members write, edit and delete cards only in step 1 of an in-progress board (F25, F27, D131, D143). */
   canAdd: boolean;
+  /** Step 1: other members' cards are blurred; the member's own cards stay clear. */
+  concealCards: boolean;
   onToggleHidden: (card: BoardCard) => void;
   onMove: (card: BoardCard) => void;
   onAdminDelete: (card: BoardCard) => void;
@@ -47,6 +49,7 @@ export function BoardColumn({
   isAdmin,
   readOnly,
   canAdd,
+  concealCards,
   onToggleHidden,
   onMove,
   onAdminDelete,
@@ -129,6 +132,7 @@ export function BoardColumn({
               key={card.id}
               card={card}
               authorName={authorNames.get(card.authorId) ?? FALLBACK_DISPLAY_NAME}
+              isConcealed={concealCards && card.authorId !== uid}
               canEdit={canAdd && card.authorId === uid}
               canDelete={canAdd && (card.authorId === uid || isOwner)}
               showAdminMenu={isAdmin && !readOnly}

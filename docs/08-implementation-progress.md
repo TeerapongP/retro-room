@@ -1,6 +1,6 @@
 # Implementation Progress
 
-Last updated: 2026-10-26.
+Last updated: 2026-11-29.
 
 ## Phase status
 
@@ -291,3 +291,12 @@ Owner runs `firebase login` (or pastes the deployed rules from the console); com
 - Tests: unit, mock, Rules and integration (see the final report for counts). Browser (mock mode, Chrome pane): selection, result, tie wheel with eligible candidates only, direct winner, hand-over and the next round at 1009 and 375 px wide; no horizontal overflow.
 - NOT RUN: real Firebase, a member's own view (mock mode is the admin), two browsers at once, the "nobody eligible" screen in the browser (covered by unit and integration tests). NOT DEPLOYED: Rules.
 - Known limits: the hand-over is a manual admin button; when nobody is eligible the app selects nobody (open decision D166); eligibility is enforced by Rules against the board's own Host fields, but scoring and the wheel pick stay admin-trusted (D161).
+
+## F29 and F30 removed; F31 five steps and blurred writing step (2026-11-29, not committed, no git)
+
+- The sections F29 and F30 above describe code that no longer exists (D168). Counts and checks recorded in older sections, including `phase` 1 to 6 and "six steps", are history.
+- IMPLEMENTED: step 5 removed, summary is step 5, `phase` 1 to 5 (`lib/phases.ts`, `firestore.rules`, D167, D170); step 1 shows others' cards blurred and the member's own clear (`StickyNote`, `BoardColumn`, `.board-card-text-blur`, D169); `cardsRevealed` always true in `firestore.rules` and the mock backend; the page always subscribes with `seesOthers: true`.
+- DELETED: `CrowdedFarm.tsx`, `FarmCrops.tsx`, `HostWheel.tsx`, `lib/crowded-farm.ts`, `lib/wheel.ts`, `lib/firebase/farm.ts`, `spinNextHost`, the mock farm game, the board fields and Rules for them, the farm and wheel tests and CSS. The farmer artwork of the Login, Setup and Loading scenes is a different thing and stays.
+- Tests changed: Rules and integration tests that expected step 1 to hide other members' cards now expect them readable; step lists went from 1 to 6 to 1 to 5; the mock test for the private step now checks that cards are readable in every step. Checks run: `tsc`, `lint`, `vitest run tests/components tests/mock tests/assets` (125), `test:rules` (263) and `test:integration` (54), all passed on the emulator.
+- Chrome pane check (mock mode): own card clear in step 1; on the Sprint 23 demo board the cards of Ploy and Nok were blurred, own card clear, and the step 3 page showed cards in the clear with vote buttons. NOT RUN: a non-admin member's view (mock mode is always the admin), two browsers at once, real Firebase. NOT DEPLOYED: Rules.
+- Known limit (D169): the blur is client-side; the text is readable in network traffic.

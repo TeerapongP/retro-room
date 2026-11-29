@@ -5,7 +5,6 @@ import {
   createBoard,
   joinBoard,
   setPhase,
-  spinNextHost,
   startSession,
   startTimer,
   stopTimer,
@@ -284,24 +283,6 @@ describe("self rating (D145 to D148)", () => {
   });
 });
 
-describe("next host wheel (D149 to D152)", () => {
-  it(`should let the admin spin in step 5 and show every member the same winner`, async () => {
-    const boardId = await liveBoard("Wheel board");
-    await expect(spinNextHost(boardId, member.uid, admin.db)).rejects.toMatchObject({ code: "permission-denied" });
-
-    await setPhase(boardId, 5, admin.db);
-    await expect(spinNextHost(boardId, member.uid, member.db)).rejects.toMatchObject({ code: "permission-denied" });
-    await expect(spinNextHost(boardId, "nobody", admin.db)).rejects.toMatchObject({ code: "permission-denied" });
-    await spinNextHost(boardId, member.uid, admin.db);
-
-    const seen = { board: undefined as Board | null | undefined };
-    const stop = subscribeToBoard(boardId, (next) => (seen.board = next), fail, owner.db);
-    await waitUntil(() => seen.board?.nextHostUid === member.uid);
-    expect(seen.board?.nextHostSpunAt).toBeInstanceOf(Date);
-    stop();
-  });
-});
-
 describe("private writing step (D126 to D130)", () => {
   async function stepOneBoard(title: string): Promise<string> {
     const boardId = await createBoard(owner.user, title, owner.name, owner.db);
@@ -337,20 +318,22 @@ describe("private writing step (D126 to D130)", () => {
     adminView.stop();
   });
 
-  it(`should deny a member the query for other members' cards while the board is in step 1`, async () => {
-    const boardId = await stepOneBoard("Denied board");
+  it(`should let a member query other members' cards in step 1 because the UI does the blurring`, async () => {
+    const boardId = await stepOneBoard("Readable board");
     await addCard(boardId, owner.user, "ideas", "Owner idea", owner.db);
-    let code: string | undefined;
+    const seen = { cards: undefined as BoardCard[] | undefined };
+    const errors: unknown[] = [];
     const stop = subscribeToCards(
       boardId,
       { uid: member.uid, isAdmin: false, seesOthers: true },
-      () => {},
-      (error) => (code = (error as { code: string }).code),
+      (next) => (seen.cards = next),
+      (error) => errors.push(error),
       member.db,
     );
-    await waitUntil(() => code !== undefined);
+    await waitUntil(() => seen.cards?.length === 1);
     stop();
-    expect(code).toBe("permission-denied");
+    expect(errors).toEqual([]);
+    expect(seen.cards!.map((card) => card.text)).toEqual(["Owner idea"]);
   });
 });
 

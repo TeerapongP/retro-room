@@ -33,27 +33,15 @@ export type Board = {
   /** Shared countdown (F22, D111): end time and the length it was started with, or null when no timer runs. */
   timerEndsAt: Date | null;
   timerDurationSec: number | null;
-  /** Shared session step, 1 to 6 (F23, D117). */
+  /** Shared session step, 1 to 5 (F23, D117). */
   phase: number;
-  /** Result of the next-host wheel (F29, D149): the winner's uid and when the wheel was spun, or null before any spin. */
-  nextHostUid: string | null;
-  nextHostSpunAt: Date | null;
-  /** Crowded Farm (F30): the round in play, and the round the stored next host came from (D153, D157). */
-  farmActiveGameId: string | null;
-  nextHostGameId: string | null;
-  /**
-   * Host of this session (F30, D163): null until a Host is handed over, and then the owner hosts. `pastHostUids` lists
-   * everyone who handed the role over. Both only change when the admin hands the role to the stored next Host.
-   */
-  hostUid: string | null;
-  pastHostUids: string[];
 };
 
 export type BoardMember = {
   uid: string;
   role: BoardRole;
   displayName: string;
-  /** Server time of joining; decides who plays a Crowded Farm round (D154). Null while the write is pending. */
+  /** Server time of joining. Null while the write is pending. */
   joinedAt: Date | null;
 };
 

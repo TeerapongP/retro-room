@@ -2,20 +2,19 @@ import { describe, expect, it } from "vitest";
 import { PHASES, clampPhase, nextPhase, phaseState } from "../../lib/phases";
 
 describe("PHASES", () => {
-  it("should list the six steps in order", () => {
-    expect(PHASES.map((phase) => phase.id)).toEqual([1, 2, 3, 4, 5, 6]);
+  it("should list the five steps in order", () => {
+    expect(PHASES.map((phase) => phase.id)).toEqual([1, 2, 3, 4, 5]);
     expect(PHASES.map((phase) => phase.label)).toEqual([
       "เขียน",
       "ทบทวน",
       "โหวต",
       "ให้คะแนนตัวเอง",
-      "โฮสต์คนถัดไป",
       "สรุป",
     ]);
   });
 
   it("should mark only steps 1 to 3 as built", () => {
-    expect(PHASES.filter((phase) => phase.isBuilt).map((phase) => phase.id)).toEqual([1, 2, 3, 4, 5]);
+    expect(PHASES.filter((phase) => phase.isBuilt).map((phase) => phase.id)).toEqual([1, 2, 3, 4]);
   });
 });
 
@@ -27,10 +26,10 @@ describe("clampPhase", () => {
     expect(clampPhase(2.5)).toBe(1);
   });
 
-  it("should keep a valid step and pull others into the range 1 to 6", () => {
+  it("should keep a valid step and pull others into the range 1 to 5", () => {
     expect(clampPhase(4)).toBe(4);
     expect(clampPhase(0)).toBe(1);
-    expect(clampPhase(9)).toBe(6);
+    expect(clampPhase(9)).toBe(5);
   });
 });
 
@@ -45,7 +44,7 @@ describe("phaseState", () => {
 describe("nextPhase", () => {
   it("should return the following step and null after the last one", () => {
     expect(nextPhase(1)).toBe(2);
-    expect(nextPhase(5)).toBe(6);
-    expect(nextPhase(6)).toBeNull();
+    expect(nextPhase(4)).toBe(5);
+    expect(nextPhase(5)).toBeNull();
   });
 });
