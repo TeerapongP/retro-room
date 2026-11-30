@@ -138,7 +138,7 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
-    // The step of the session, 1 to 6 (F23, D117, D121): the admin changes only the step, on an in-progress board.
+    // The step of the session, 1 to 5 (F23, D117, D121): the admin changes only the step, on an in-progress board.
     // Admin spins the next-host wheel in step 5 (F29, D149 to D152): the winner must be a member of the board.
     function validHostSpin(boardId) {
       let data = request.resource.data;
@@ -682,7 +682,7 @@ service cloud.firestore {
         && data.updatedAt == request.time
         && data.phase is int
         && data.phase >= 1
-        && data.phase <= 6;
+        && data.phase <= 5;
     }
 
     // Members create, edit and delete cards only in step 1; a board without a step counts as step 1 (F25, F27, D131, D143).

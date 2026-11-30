@@ -489,7 +489,7 @@ function LiveBoard({ board, role, uid, user }: LiveBoardProps) {
       {isCompleted ? (
         <div className="board-notice">
           <p role="status">เซสชันนี้จบแล้ว บอร์ดเป็นแบบอ่านอย่างเดียว</p>
-          {board.phase === 6 ? null : <Link className="board-button" href={`/boards/${board.id}/summary`}>ดูสรุปและรายงาน</Link>}
+          {board.phase === 5 ? null : <Link className="board-button" href={`/boards/${board.id}/summary`}>ดูสรุปและรายงาน</Link>}
         </div>
       ) : null}
 
@@ -556,10 +556,8 @@ function LiveBoard({ board, role, uid, user }: LiveBoardProps) {
         </ModalDialog>
       ) : null}
 
-      {board.phase === 6 ? (
+      {board.phase === 5 ? (
         <RetroSummaryReport boardId={board.id} title={board.title} uid={uid} isAdmin={isAdmin} embedded />
-      ) : board.phase === 5 && !isCompleted ? (
-        <div className="board-notice">ขั้นนี้ยังไม่เปิดใช้ ข้ามไปขั้นสรุปได้เลย</div>
       ) : isRatingStep ? (
         <RatingPanel canRate={role !== null} ratings={ratings} members={members} uid={uid} revealed={board.ratingRound?.revealed ?? false} timerExpired={ratingTimerExpired} onRate={(score) => void handleRate(score)} />
       ) : cards === null && !liveError ? (

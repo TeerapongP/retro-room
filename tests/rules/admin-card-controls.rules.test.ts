@@ -383,7 +383,7 @@ describe("voting (D135 to D142)", () => {
   });
 
   it("should reject votes in every step except 3", async () => {
-    for (const phase of [1, 2, 4, 5, 6]) {
+    for (const phase of [1, 2, 4, 5]) {
       await assertSucceeds(setPhase(VOTING, phase));
       await assertFails(vote(bob(), "bob", ["c1"]));
     }
@@ -459,7 +459,7 @@ describe("self rating (D145 to D148)", () => {
   });
 
   it("should reject ratings in every step except 4", async () => {
-    for (const phase of [1, 2, 3, 5, 6]) {
+    for (const phase of [1, 2, 3, 5]) {
       await assertSucceeds(setPhase(VOTING, phase));
       await assertFails(rate(bob(), "bob", 3));
     }
@@ -535,7 +535,7 @@ describe("next host wheel (D149 to D152)", () => {
   });
 
   it("should reject the spin in every step except 5", async () => {
-    for (const phase of [1, 2, 3, 4, 6]) {
+    for (const phase of [1, 2, 3, 4]) {
       await assertSucceeds(setPhase(VOTING, phase));
       await assertFails(spin(admin(), "bob"));
     }
@@ -572,7 +572,7 @@ describe("writing only in step 1 (D131 to D134)", () => {
   });
 
   it("should reject adding a card in steps 2 to 6", async () => {
-    for (const phase of [2, 3, 4, 5, 6]) {
+    for (const phase of [2, 3, 4, 5]) {
       await assertSucceeds(setPhase(WRITING, phase));
       await assertFails(setDoc(doc(bob(), `boards/${WRITING}/cards/late${phase}`), newCard("bob")));
       await assertFails(setDoc(doc(alice(), `boards/${WRITING}/cards/late${phase}`), newCard("alice")));
@@ -701,12 +701,12 @@ describe("session step (D116 to D123)", () => {
   const phaseUpdate = (client: ReturnType<typeof admin>, boardId: string, data: Record<string, unknown>) =>
     updateDoc(doc(client, `boards/${boardId}`), { ...data, updatedAt: serverTimestamp() });
 
-  it("should let a verified admin set any step from 1 to 6 without being a member", async () => {
-    for (const phase of [2, 6, 1, 4]) await assertSucceeds(phaseUpdate(admin(), SRC, { phase }));
+  it("should let a verified admin set any step from 1 to 5 without being a member", async () => {
+    for (const phase of [2, 5, 1, 4]) await assertSucceeds(phaseUpdate(admin(), SRC, { phase }));
   });
 
-  it("should reject a step outside 1 to 6 or that is not a whole number", async () => {
-    for (const phase of [0, 7, -1, 2.5, "3", null, true]) {
+  it("should reject a step outside 1 to 5 or that is not a whole number", async () => {
+    for (const phase of [0, 6, -1, 2.5, "3", null, true]) {
       await assertFails(phaseUpdate(admin(), SRC, { phase }));
     }
   });

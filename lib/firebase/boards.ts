@@ -131,7 +131,7 @@ export async function revealRatings(boardId: string, db: Firestore = getFirebase
   await updateDoc(doc(db, "boards", boardId), { "ratingRound.revealed": true, updatedAt: serverTimestamp() });
 }
 
-/** Admin only (D117, D121): moves the shared session step (1 to 6). Rules reject anyone else. */
+/** Admin only (D117, D121): moves the shared session step (1 to 5). Rules reject anyone else. */
 export async function setPhase(
   boardId: string,
   phase: number,

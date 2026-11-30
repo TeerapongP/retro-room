@@ -491,15 +491,15 @@ describe("mock session step", () => {
     await flush();
 
     await backend.setPhase(boardId, 2);
-    await backend.setPhase(boardId, 6);
+    await backend.setPhase(boardId, 5);
     stop();
 
-    expect(phases).toEqual([1, 2, 6]);
+    expect(phases).toEqual([1, 2, 5]);
     const reloaded: number[] = [];
     const stopReloaded = setup({ storage }).subscribeToBoard(boardId, (board) => board && reloaded.push(board.phase), fail);
     await flush();
     stopReloaded();
-    expect(reloaded).toEqual([6]);
+    expect(reloaded).toEqual([5]);
   });
 });
 
