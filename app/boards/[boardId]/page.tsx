@@ -579,7 +579,7 @@ function LiveBoard({ board, role, uid, user }: LiveBoardProps) {
               isAdmin={isAdmin}
               readOnly={isCompleted}
               canAdd={role !== null && !isCompleted && board.phase === 1}
-              blursOthers={role !== null && !isAdmin && board.phase === 1 && !isCompleted}
+              blursOthers={role !== null && board.phase === 1 && !isCompleted}
               onToggleHidden={handleToggleHidden}
               voteInfoFor={(card) => ({
                 count: voteCounts.get(card.id) ?? 0,
