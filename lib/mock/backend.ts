@@ -739,6 +739,7 @@ export function createMockBackend(options: MockBackendOptions = {}) {
         !state.members[boardId]?.[uid] ||
         board.status !== "in-progress" ||
         clampPhase(board.phase) !== 4 ||
+        board.ratingRound?.revealed === true ||
         !isValidRating(score)
       ) {
         throw Object.assign(new Error("Rating is closed or not allowed"), { code: "permission-denied" });

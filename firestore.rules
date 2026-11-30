@@ -695,9 +695,12 @@ service cloud.firestore {
       return get(boardPath(boardId)).data.get('phase', 1) == 3;
     }
 
-    // Self ratings can be placed only in step 4 (F28, D145).
+    // Self ratings can be placed only in step 4 (F28, D145) and are frozen once the admin reveals them.
     function ratingOpen(boardId) {
-      return get(boardPath(boardId)).data.get('phase', 1) == 4;
+      let board = get(boardPath(boardId)).data;
+      let round = board.get('ratingRound', null);
+      return board.get('phase', 1) == 4
+        && (round == null || round.get('revealed', false) == false);
     }
 
     // A score from 1 to 5 in steps of 0.5 (D146).

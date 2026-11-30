@@ -559,7 +559,7 @@ function LiveBoard({ board, role, uid, user }: LiveBoardProps) {
       {board.phase === 5 ? (
         <RetroSummaryReport boardId={board.id} title={board.title} uid={uid} isAdmin={isAdmin} embedded />
       ) : isRatingStep ? (
-        <RatingPanel canRate={role !== null} ratings={ratings} members={members} uid={uid} revealed={board.ratingRound?.revealed ?? false} timerExpired={ratingTimerExpired} onRate={(score) => void handleRate(score)} />
+        <RatingPanel canRate={role !== null && !(board.ratingRound?.revealed ?? false)} ratings={ratings} members={members} uid={uid} revealed={board.ratingRound?.revealed ?? false} timerExpired={ratingTimerExpired} onRate={(score) => void handleRate(score)} />
       ) : cards === null && !liveError ? (
         <LoadingNotice />
       ) : (

@@ -236,6 +236,21 @@ describe("mock self rating", () => {
     await backend.setPhase(boardId, 3);
     await expect(backend.saveMyRating(boardId, admin.uid, 3)).rejects.toMatchObject({ code: "permission-denied" });
   });
+
+  it("should refuse a rating change once the admin has revealed the scores", async () => {
+    let clock = Date.parse("2026-11-06T10:00:00Z");
+    const backend = createMockBackend({ now: () => new Date(clock) });
+    const admin = await backend.signIn();
+    const boardId = await backend.createBoard(admin.uid, "Ratings", "Aomsin");
+    await backend.startSession(boardId);
+    await backend.setPhase(boardId, 4);
+    await backend.startRatingTimer(boardId, 1);
+    await backend.saveMyRating(boardId, admin.uid, 3);
+    clock += 61_000;
+    await backend.revealRatings(boardId);
+
+    await expect(backend.saveMyRating(boardId, admin.uid, 4)).rejects.toMatchObject({ code: "permission-denied" });
+  });
 });
 
 describe("mock next host wheel", () => {

@@ -474,6 +474,16 @@ describe("self rating (D145 to D148)", () => {
     await assertFails(rate(bob(), "bob", 4));
   });
 
+  it("should reject a rating change once the admin has revealed the scores", async () => {
+    await assertSucceeds(rate(bob(), "bob", 3));
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), `boards/${VOTING}`), {
+        ratingRound: { endsAt: Timestamp.fromMillis(Date.now() - 1000), durationSec: 60, revealed: true },
+      });
+    });
+    await assertFails(rate(bob(), "bob", 4));
+  });
+
   it("should reject ratings on a waiting board and a completed board", async () => {
     await assertFails(rate(bob(), "bob", 3, WAITING));
     await assertFails(rate(bob(), "bob", 3, COMPLETED));
