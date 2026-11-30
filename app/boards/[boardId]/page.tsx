@@ -12,7 +12,6 @@ import { DialogueBox } from "@/components/DialogueBox";
 import { AuthLoadingNotice, LoadingNotice } from "@/components/LoadingNotice";
 import { ModalDialog } from "@/components/ModalDialog";
 import { MoveCardDialog } from "@/components/MoveCardDialog";
-import { ChaosGame } from "@/components/ChaosGame";
 import { RatingPanel } from "@/components/RatingPanel";
 import { PhaseStepper } from "@/components/PhaseStepper";
 import { RetroSummaryReport } from "@/components/RetroSummaryReport";
@@ -560,7 +559,7 @@ function LiveBoard({ board, role, uid, user }: LiveBoardProps) {
       {board.phase === 6 ? (
         <RetroSummaryReport boardId={board.id} title={board.title} uid={uid} isAdmin={isAdmin} embedded />
       ) : board.phase === 5 && !isCompleted ? (
-        <ChaosGame board={board} members={members} user={user} isAdmin={isAdmin} onAdvancePhase={isAdmin ? () => void runAction(() => setPhase(board.id, 6)) : undefined} />
+        <div className="board-notice">ขั้นนี้ยังไม่เปิดใช้ ข้ามไปขั้นสรุปได้เลย</div>
       ) : isRatingStep ? (
         <RatingPanel canRate={role !== null} ratings={ratings} members={members} uid={uid} revealed={board.ratingRound?.revealed ?? false} timerExpired={ratingTimerExpired} onRate={(score) => void handleRate(score)} />
       ) : cards === null && !liveError ? (

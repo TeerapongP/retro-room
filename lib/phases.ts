@@ -42,8 +42,8 @@ export const PHASES: readonly Phase[] = [
     id: 5,
     label: "โฮสต์คนถัดไป",
     title: "ขั้นที่ 5: โฮสต์คนถัดไป",
-    description: "เทศกาลตกปลา! หมุนวงล้อกิจกรรม ตกปลาแข่งกัน แล้วหมุนวงล้อเลือกโฮสต์คนถัดไป",
-    isBuilt: true,
+    description: COMING_SOON,
+    isBuilt: false,
   },
   { id: 6, label: "สรุป", title: "ขั้นที่ 6: สรุป", description: COMING_SOON, isBuilt: false },
 ];
