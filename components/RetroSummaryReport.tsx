@@ -6,7 +6,7 @@ import { subscribeToVotes } from "@/lib/firebase/votes";
 import { subscribeToActionItems, subscribeToSessionSnapshots } from "@/lib/firebase/retro-summary";
 import type { ActionItem, BoardCard, ColumnId, SessionSnapshot } from "@/lib/firebase/types";
 import type { Voter } from "@/lib/votes";
-import { CATEGORY_COLORS, CATEGORY_LABELS, calculateRetroAnalytics, type TrendPoint } from "@/lib/retro-analytics";
+import { CATEGORY_COLORS, CATEGORY_LABELS, calculateRetroAnalytics } from "@/lib/retro-analytics";
 import { buildExcelXml } from "@/lib/retro-report";
 
 type Props = { boardId: string; title: string; uid: string; isAdmin: boolean; embedded?: boolean };
@@ -45,29 +45,6 @@ function TopLikedChart({ rows }: { rows: ReturnType<typeof calculateRetroAnalyti
   </figure>;
 }
 
-function LineChart({ points, mode }: { points: TrendPoint[] | null; mode: "categories" | "completion" }) {
-  const ready = mode === "categories" ? points : points?.filter((point) => point.completionRate !== null) ?? null;
-  const title = mode === "categories" ? "แนวโน้มจำนวนการ์ดในแต่ละเซสชัน" : "แนวโน้มอัตราปิดรายการที่ครบกำหนด";
-  if (!ready || ready.length < 2) return <figure className="retro-summary-figure"><figcaption>{title}</figcaption>{unavailable(mode === "categories" ? "ต้องมีข้อมูลเซสชันที่เสร็จแล้วอย่างน้อย 2 ครั้งจึงจะแสดงแนวโน้ม" : "ต้องมีอย่างน้อย 2 เซสชันที่มีรายการครบกำหนดจึงจะแสดงแนวโน้ม")}</figure>;
-  const dates = ready.map((point) => point.completedAt.toLocaleDateString("th-TH", { day: "numeric", month: "short" }));
-  const x = (index: number) => 70 + index * 480 / (ready.length - 1);
-  const y = (value: number, max: number) => 200 - value / max * 160;
-  const series = mode === "categories" ? (Object.keys(CATEGORY_LABELS) as ColumnId[]).map((category) => ({ id: category, label: CATEGORY_LABELS[category], color: CATEGORY_COLORS[category], values: ready.map((point) => point.categories[category]) })) : [{ id: "completion", label: "อัตราปิดรายการที่ครบกำหนด", color: "#52784f", values: ready.map((point) => (point.completionRate ?? 0) * 100) }];
-  const max = mode === "completion" ? 100 : Math.max(4, Math.ceil(Math.max(0, ...series.flatMap((item) => item.values)) / 4) * 4);
-  return <figure className="retro-summary-figure" aria-labelledby={`${mode}-trend-title`}>
-    <figcaption id={`${mode}-trend-title`}>{title}</figcaption>
-    <svg className="retro-summary-svg" viewBox="0 0 620 265" role="img" aria-labelledby={`${mode}-trend-title ${mode}-trend-desc`}>
-      <desc id={`${mode}-trend-desc`}>{ready.map((point, index) => `เซสชัน ${index + 1} ${dates[index]}`).join("; ")}. {series.map((line) => `${line.label}: ${line.values.join(", ")}`).join("; ")}</desc>
-      {[0, 1, 2, 3, 4].map((tick) => <g key={tick}><line x1="70" x2="550" y1={200 - tick * 40} y2={200 - tick * 40} className="retro-summary-gridLine" /><text x="58" y={205 - tick * 40} textAnchor="end" className="retro-summary-axis">{Math.round(max * tick / 4)}{mode === "completion" ? "%" : ""}</text></g>)}
-      {dates.map((date, index) => <text key={`${date}-${index}`} x={x(index)} y="225" textAnchor="middle" className="retro-summary-axis">ครั้งที่ {index + 1}<title>เซสชันที่ {index + 1} · {date}</title></text>)}
-      {series.map((line) => <g key={line.id}><polyline fill="none" stroke={line.color} strokeWidth="3" points={line.values.map((value, index) => `${x(index)},${y(value, max)}`).join(" ")} />{line.values.map((value, index) => <circle key={index} cx={x(index)} cy={y(value, max)} r="5" fill={line.color}><title>{line.label} {value}</title></circle>)}</g>)}
-      <text x="310" y="258" textAnchor="middle" className="retro-summary-axis">วันที่จบเซสชัน</text>
-    </svg>
-    <ul className="retro-summary-legend">{series.map((line) => <li key={line.id}><i style={{ backgroundColor: line.color }} />{line.label}</li>)}</ul>
-    <p className="retro-summary-summary">{mode === "completion" ? "คำนวณจากรายการที่สร้างแล้วและถึงวันครบกำหนด ณ เวลาจบแต่ละเซสชัน" : "จำนวนการ์ดเป็นปริมาณงานที่บันทึก ไม่ได้แสดงผลลัพธ์หรือคุณภาพของทีม"}</p>
-  </figure>;
-}
-
 export function RetroSummaryReport({ boardId, title, uid, isAdmin, embedded = false }: Props) {
   const [cards, setCards] = useState<BoardCard[]>([]);
   const [voters, setVoters] = useState<Voter[]>([]);
@@ -101,7 +78,7 @@ export function RetroSummaryReport({ boardId, title, uid, isAdmin, embedded = fa
     {error ? <p role="alert" className="retro-summary-error">{error}</p> : null}
     {loaded < 4 ? <p role="status">กำลังโหลดข้อมูลสรุป…</p> : null}
     <section className="retro-summary-priority" aria-label="การ์ดเด่นจากทีม"><article className="retro-summary-paper"><h2>เสียงที่เด่นจากทีม</h2><TopLikedChart rows={analytics.topLiked} /></article></section>
-    <section className="retro-summary-grid" aria-label="กราฟวิเคราะห์ย้อนหลัง"><article className="retro-summary-paper"><h2>ภาพรวมการ์ด</h2><CategoryChart rows={analytics.categories} /></article><article className="retro-summary-paper"><h2>แนวโน้มรายเซสชัน</h2><LineChart points={analytics.trends} mode="categories" /></article><article className="retro-summary-paper"><h2>การปิดรายการตามกำหนด</h2><LineChart points={analytics.trends} mode="completion" /></article></section>
+    <section className="retro-summary-grid" aria-label="กราฟวิเคราะห์ย้อนหลัง"><article className="retro-summary-paper"><h2>ภาพรวมการ์ด</h2><CategoryChart rows={analytics.categories} /></article></section>
     <p className="retro-summary-footer">ไลก์คือคะแนนโหวตที่บันทึกต่อการ์ด · จุดตัดคือเวลาจบเซสชัน และวันครบกำหนดแบบวันที่ใช้วันที่ UTC ของจุดตัด · ตัวหารคือรายการที่สร้างแล้วและครบกำหนดไม่เกินวันจุดตัด ส่วนตัวตั้งคือรายการเหล่านั้นที่เสร็จไม่เกินเวลาจบเซสชัน · ข้อมูลย้อนหลังเริ่มนับเมื่อมีการจบเซสชันหลังเพิ่มรายงานนี้</p>
   </section>;
 }
